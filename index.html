@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle do Codespace</title>
+<style>
+  :root { --bg:#14181f; --fg:#e8ecf2; --muted:#8b95a5; --on:#2ecc71; --off:#e5484d; --mid:#f5a524; --card:#1d232d; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:20px; padding:24px; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #dot { width:14px; height:14px; border-radius:50%; background:var(--muted); display:inline-block; margin-right:8px; }
+  #state { font-size:1.1rem; }
+  button { width:min(320px,100%); padding:18px; font-size:1.1rem; border:0; border-radius:14px;
+           color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  #start { background:var(--on); color:#0b1a10; }
+  #stop { background:var(--card); border:1px solid var(--off); color:var(--off); }
+  input { width:min(320px,100%); padding:14px; border-radius:12px; border:1px solid #2c3543;
+          background:var(--card); color:var(--fg); font-size:1rem; }
+  #msg { color:var(--muted); min-height:1.2em; text-align:center; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--mid); outline-offset:2px; }
+</style>
+</head>
+<body>
+  <div id="state"><span id="dot"></span><span id="label">Verificando…</span></div>
+  <input id="pw" type="password" placeholder="Senha" autocomplete="current-password">
+  <button id="start">Ligar Codespace</button>
+  <button id="stop">Desligar</button>
+  <div id="msg"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const colors = { Available: "var(--on)", Shutdown: "var(--off)", Starting: "var(--mid)", ShuttingDown: "var(--mid)" };
+  const names = { Available: "No ar", Shutdown: "Desligado", Starting: "Ligando…", ShuttingDown: "Desligando…" };
+
+  try { $("pw").value = localStorage.getItem("pw") || ""; } catch (e) {}
+
+  async function call(action) {
+    const password = $("pw").value;
+    try { localStorage.setItem("pw", password); } catch (e) {}
+    $("msg").textContent = "";
+    const r = await fetch("/api/codespace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, password }),
+    });
+    const data = await r.json();
+    if (!r.ok) { $("msg").textContent = data.error; return null; }
+    show(data.state);
+    return data.state;
+  }
+
+  function show(state) {
+    $("label").textContent = names[state] || state;
+    $("dot").style.background = colors[state] || "var(--muted)";
+  }
+
+  async function act(action) {
+    $("start").disabled = $("stop").disabled = true;
+    await call(action);
+    // Atualiza o status por ~1 min enquanto muda de estado
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      const s = await call("status");
+      if (s === "Available" || s === "Shutdown") break;
+    }
+    $("start").disabled = $("stop").disabled = false;
+  }
+
+  $("start").onclick = () => act("start");
+  $("stop").onclick = () => act("stop");
+  if ($("pw").value) call("status"); else $("label").textContent = "Digite a senha";
+</script>
+</body>
+</html>
