@@ -1,6 +1,12 @@
 {
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
   "postCreateCommand": "pip install -r requirements.txt",
-  "postStartCommand": "nohup python app.py > flask.log 2>&1 &",
-  "forwardPorts": [5000]
+  "postStartCommand": "bash /workspaces/Controller_server/.devcontainer/start.sh",
+  "forwardPorts": [5000],
+  "portsAttributes": {
+    "5000": {
+      "label": "Flask",
+      "visibility": "public"
+    }
+  }
 }
